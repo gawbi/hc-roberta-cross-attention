@@ -1,10 +1,14 @@
-# AI 생성 리뷰 탐지 — Handcrafted Feature × RoBERTa Cross-Attention
+# AI 생성 리뷰 탐지: Handcrafted Feature × RoBERTa Cross-Attention
 
-> **정형 수치 피처(23차원)와 비정형 텍스트 임베딩(RoBERTa)을 Cross-Attention으로 융합하는 이종(heterogeneous) 신호 융합 분류기.**
+> **정형 수치 피처(23차원)와 비정형 텍스트 임베딩(RoBERTa)을 Cross-Attention으로 융합하는 이종(heterogeneous) 데이터 융합 분류기.**
 > Yelp 리뷰 20,000건(Human 10K / LLM 생성 10K)에서 **Test F1 0.9832 (5-Run 평균), AUROC 0.9989** 달성.
 >
 > **다만 이 수치는 모델 성능이 아니라 벤치마크 난이도를 반영합니다.** 같은 test set에서 TF-IDF bag-of-words만으로 F1 0.9744,
 > 파이썬 문자열 통계 11개만으로 F1 0.8867이 나옵니다. 실측 근거는 [누수 감사](docs/누수감사_상세.md) 절에 정리했습니다.
+
+### 이 저장소에서 부딪힌 것
+
+F1 0.98이 나왔을 때 좋아하기 전에 TF-IDF만 돌려 봤는데 0.97이 나왔습니다. 점수 대부분이 모델이 아니라 데이터셋에 있는 단서에서 나온다는 뜻이라, 그 얘기를 맨 위에 적었습니다.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?logo=pytorch&logoColor=white)
@@ -39,7 +43,7 @@ LLM이 재작성한 리뷰는 내용·감성·평점 정합성이 모두 자연�
 
 ## 모델 구조
 
-### 설계 축 — 융합 지점을 3단계로 나눠 대조 실험
+### 설계 축: 융합 지점을 3단계로 나눠 대조 실험
 
 | 단계 | 융합 지점 | 표현 | 한 줄 요약 |
 |------|-----------|------|-----------|
@@ -64,7 +68,7 @@ HC 23개 ──▶ log(1+|x|)·sign(x) ──▶ [B, 23] ──▶ Linear(d) ─
 `HCRoBertaCrossAttnModel` — Q는 텍스트, K/V는 HC. 즉 **"텍스트 요약 벡터가 어떤 문체 지표를 참조할지"** 를 학습합니다.
 최적 하이퍼파라미터: `lr=1e-4 · dropout=0.1 · d_model=128 · batch=64 · num_heads=8` (Greedy Search)
 
-### ③ 양방향 Co-Attention — 시퀀스↔시퀀스 (`src/model.py`)
+### ③ 양방향 Co-Attention: 시퀀스↔시퀀스 (`src/model.py`)
 
 ②의 구조적 한계는 **양쪽 모두 길이-1 시퀀스**라는 점입니다. 벡터 하나가 벡터 하나를 어텐션하면 사실상 게이팅에 가깝고, 어텐션 가중치에서 얻을 해석 정보가 없습니다.
 이를 해소하기 위해 팀 제안 모델은 양쪽을 진짜 시퀀스로 만들었습니다 — 텍스트는 마지막 hidden layer 전체(256 토큰), HC는 **FT-Transformer 방식의 FeatureTokenizer** 로 피처 1개당 토큰 1개(23 토큰)를 생성합니다.
